@@ -51,7 +51,8 @@ def search(conn, question, limit=None):
     results = []
     for chunk_id in ids[: limit or config.TOP_K]:
         row = conn.execute(
-            "SELECT d.path, c.page, c.sheet, c.text FROM chunks c"
+            "SELECT COALESCE(d.mailbox, d.path) AS path, d.title, d.attachment,"
+            " c.page, c.sheet, c.text FROM chunks c"
             " JOIN documents d ON d.id = c.document_id WHERE c.id = ?",
             (chunk_id,),
         ).fetchone()
@@ -60,7 +61,13 @@ def search(conn, question, limit=None):
 
 
 def label(source):
-    name = Path(source["path"]).name
-    if source.get("sheet"):  # Absent from chats saved before Excel support.
-        return f"{name}, sheet {source['sheet']}"
-    return f"{name}, page {source['page']}" if source["page"] else name
+    # Chats saved by older versions lack some of these fields.
+    title, attachment = source.get("title"), source.get("attachment")
+    if title and not attachment:
+        return f"Email {title}"
+    name = attachment or Path(source["path"]).name
+    if source.get("sheet"):
+        name += f", sheet {source['sheet']}"
+    elif source["page"]:
+        name += f", page {source['page']}"
+    return f"{name}, attached to email {title}" if attachment else name

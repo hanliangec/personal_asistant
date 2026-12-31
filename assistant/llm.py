@@ -1,5 +1,7 @@
 """Calls to the local Ollama server."""
 
+import time
+
 import numpy as np
 import ollama
 
@@ -15,8 +17,24 @@ QUERY_PREFIX = (
 )
 
 
+# Ollama opens local connections for every text it embeds. During long imports Windows
+# can run out of them for a while: it frees closed ones after up to two minutes.
+RETRY_WAITS = (2, 10, 30, 60, 60)
+
+
+def _request_embeddings(texts):
+    for wait in RETRY_WAITS:
+        try:
+            return ollama.embed(model=config.EMBED_MODEL, input=texts)
+        except ollama.ResponseError as error:
+            if "dial tcp" not in str(error):
+                raise
+        time.sleep(wait)
+    return ollama.embed(model=config.EMBED_MODEL, input=texts)
+
+
 def _embed(texts):
-    response = ollama.embed(model=config.EMBED_MODEL, input=texts)
+    response = _request_embeddings(texts)
     vectors = np.asarray(response.embeddings, dtype=np.float32)
     return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
 

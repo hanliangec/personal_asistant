@@ -7,6 +7,15 @@ from pathlib import Path
 from . import config
 
 SCHEMA = """
+-- Imported .mbox files. The hash is empty until every email has been imported.
+CREATE TABLE IF NOT EXISTS mailboxes (
+    path TEXT PRIMARY KEY,
+    hash TEXT NOT NULL DEFAULT '',
+    embed_model TEXT NOT NULL DEFAULT '',
+    chunk_settings TEXT NOT NULL DEFAULT ''
+);
+-- One row per file, or per email or attachment in a mailbox. Only the last two have a
+-- mailbox and title (the email's), and only attachments have an attachment name.
 CREATE TABLE IF NOT EXISTS documents (
     id INTEGER PRIMARY KEY,
     path TEXT NOT NULL UNIQUE,
@@ -14,7 +23,10 @@ CREATE TABLE IF NOT EXISTS documents (
     text TEXT NOT NULL,
     embed_model TEXT NOT NULL,
     chunk_settings TEXT NOT NULL,
-    imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    mailbox TEXT REFERENCES mailboxes(path) ON DELETE CASCADE,
+    title TEXT,
+    attachment TEXT
 );
 CREATE TABLE IF NOT EXISTS chunks (
     id INTEGER PRIMARY KEY,
@@ -59,6 +71,18 @@ CREATE INDEX IF NOT EXISTS messages_conversation ON messages(conversation_id);
 """
 
 
+def _add_missing_columns(conn):
+    """Upgrade databases made before Excel or email support."""
+    for table, column, definition in (
+        ("chunks", "sheet", "TEXT"),
+        ("documents", "mailbox", "TEXT REFERENCES mailboxes(path) ON DELETE CASCADE"),
+        ("documents", "title", "TEXT"),
+        ("documents", "attachment", "TEXT"),
+    ):
+        if column not in [r["name"] for r in conn.execute(f"PRAGMA table_info({table})")]:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
+
 def connect(path=None):
     path = path or config.DB_PATH
     if str(path) != ":memory:":
@@ -67,9 +91,8 @@ def connect(path=None):
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(SCHEMA)
-    # Databases made before Excel support have no sheet column.
-    if "sheet" not in [r["name"] for r in conn.execute("PRAGMA table_info(chunks)")]:
-        conn.execute("ALTER TABLE chunks ADD COLUMN sheet TEXT")
+    _add_missing_columns(conn)
+    conn.execute("CREATE INDEX IF NOT EXISTS documents_mailbox ON documents(mailbox)")
     return conn
 
 

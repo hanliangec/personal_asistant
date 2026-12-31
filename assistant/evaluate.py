@@ -19,7 +19,8 @@ def load(path):
 def rank_of(results, source):
     """Position of the first result from the source document, or None."""
     for rank, result in enumerate(results, start=1):
-        if Path(result["path"]).name.lower() == source.lower():
+        name = result.get("attachment") or Path(result["path"]).name
+        if name.lower() == source.lower():
             return rank
     return None
 

@@ -13,13 +13,14 @@ from assistant.search import label
 
 
 def show_answer_text(text):
-    # Streamlit would otherwise render "$5 and $10" as a formula.
-    return text.replace("$", "\\$")
+    # Streamlit would otherwise render "$5 and $10" as a formula. Escaping "!" stops
+    # images: instructions hidden in an email could use one to send data to a website.
+    return text.replace("$", "\\$").replace("!", "\\!")
 
 
 def show_sources(answer, sources):
     for number, source in cited(answer, sources):
-        with st.expander(f"[{number}] {label(source)}"):
+        with st.expander(show_answer_text(f"[{number}] {label(source)}")):
             st.caption(source["path"])
             path = Path(source["path"])
             if path.suffix.lower() in images.SUFFIXES and path.exists():
@@ -93,7 +94,7 @@ def sidebar(conn):
             )
             read_images = st.checkbox(
                 "Also read images",
-                help="Reads screenshots in folders, at several seconds each. Photos without "
+                help="Reads images in folders and emails, at several seconds each. Photos without "
                 "text are left out. Don't click elsewhere on the page until it finishes.",
             )
             prune = st.checkbox("Forget files deleted from the folder")

@@ -18,7 +18,7 @@ pip install -e ".[dev]"
 ## Use
 
 ```powershell
-assistant ingest C:\path\to\documents   # PDF, Word, Excel, Markdown, text
+assistant ingest C:\path\to\documents   # PDF, Word, Excel, email, Markdown, text
 assistant ingest C:\path\to\pictures --images   # also read screenshots
 assistant search "insurance renewal"    # matching passages only, no chat model
 assistant chat                          # chat in the terminal
@@ -36,9 +36,18 @@ same command later to continue. Use the terminal for long imports, because
 clicking around the web page interrupts them. The model can misread small text,
 so check the original when an exact number matters.
 
-Excel (.xlsx) sheets are imported row by row, using the last formula results Excel
+Excel (.xlsx, .xlsm) sheets are imported row by row, using the last formula results Excel
 saved. They suit lookups. Don't rely on the chat for totals or counts across a
 sheet, because it only sees the best-matching rows.
+
+Gmail exports (.mbox) from [Google Takeout](https://takeout.google.com) are imported
+email by email; unzip the download first. Emails in Spam or Trash are left out, and an
+email found in several exports is stored once. Attached PDF, Word,
+Excel, Markdown and text files are read too, and images with `--images`. A file attached
+to several emails is stored once, under the first of them. A large mailbox can take a while: stop
+with Ctrl+C and run the same command later to continue. Keep the .mbox file, or don't
+use `--prune` on its folder, because pruning forgets the emails and attachments
+of a deleted file.
 
 ## Tune it on your own questions
 

@@ -91,7 +91,7 @@ def build_parser():
 
     p = commands.add_parser("ingest", help="import a file or folder")
     p.add_argument("path")
-    p.add_argument("--images", action="store_true", help="also read screenshots in the folder")
+    p.add_argument("--images", action="store_true", help="also read images in folders and emails")
     p.add_argument("--prune", action="store_true", help="forget files deleted from the folder")
     p.set_defaults(run=cmd_ingest)
 
