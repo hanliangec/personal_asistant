@@ -34,17 +34,19 @@ CREATE TABLE IF NOT EXISTS chunks (
     page INTEGER,
     sheet TEXT,
     text TEXT NOT NULL,
-    embedding BLOB NOT NULL
+    embedding BLOB NOT NULL,
+    name TEXT  -- The file's name, so it can be searched for. Empty for emails.
 );
 CREATE INDEX IF NOT EXISTS chunks_document ON chunks(document_id);
 CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(
-    text, content='chunks', content_rowid='id', tokenize='porter unicode61'
+    name, text, content='chunks', content_rowid='id', tokenize='porter unicode61'
 );
 CREATE TRIGGER IF NOT EXISTS chunks_insert AFTER INSERT ON chunks BEGIN
-    INSERT INTO chunks_fts(rowid, text) VALUES (new.id, new.text);
+    INSERT INTO chunks_fts(rowid, name, text) VALUES (new.id, new.name, new.text);
 END;
 CREATE TRIGGER IF NOT EXISTS chunks_delete AFTER DELETE ON chunks BEGIN
-    INSERT INTO chunks_fts(chunks_fts, rowid, text) VALUES ('delete', old.id, old.text);
+    INSERT INTO chunks_fts(chunks_fts, rowid, name, text)
+    VALUES ('delete', old.id, old.name, old.text);
 END;
 -- What the vision model read. Page is 0 for image files.
 CREATE TABLE IF NOT EXISTS image_readings (
@@ -83,6 +85,34 @@ def _add_missing_columns(conn):
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
 
 
+def _add_file_names(conn):
+    """Upgrade databases made before file names were searchable."""
+    with conn:
+        conn.execute("BEGIN IMMEDIATE")  # The web page and a terminal may both start this.
+        columns = [r["name"] for r in conn.execute("PRAGMA table_info(chunks)")]
+        if not columns or "name" in columns:
+            return
+        conn.execute("ALTER TABLE chunks ADD COLUMN name TEXT")
+        conn.create_function("file_name", 1, lambda path: Path(path).name)
+        conn.execute(
+            "UPDATE chunks SET name = (SELECT CASE WHEN mailbox IS NULL THEN file_name(path)"
+            " ELSE attachment END FROM documents WHERE id = document_id)"
+        )
+        # SCHEMA creates these again.
+        conn.execute("DROP TRIGGER IF EXISTS chunks_insert")
+        conn.execute("DROP TRIGGER IF EXISTS chunks_delete")
+        conn.execute("DROP TABLE IF EXISTS chunks_fts")
+
+
+def _fill_index(conn):
+    """Index the chunks if the index was just created for an older database."""
+    with conn:
+        conn.execute("BEGIN IMMEDIATE")
+        indexed = conn.execute("SELECT EXISTS (SELECT 1 FROM chunks_fts_docsize)").fetchone()[0]
+        if not indexed and conn.execute("SELECT EXISTS (SELECT 1 FROM chunks)").fetchone()[0]:
+            conn.execute("INSERT INTO chunks_fts(chunks_fts) VALUES ('rebuild')")
+
+
 def connect(path=None):
     path = path or config.DB_PATH
     if str(path) != ":memory:":
@@ -90,8 +120,11 @@ def connect(path=None):
     conn = sqlite3.connect(path, timeout=30)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'documents'").fetchone():
+        _add_missing_columns(conn)
+        _add_file_names(conn)
     conn.executescript(SCHEMA)
-    _add_missing_columns(conn)
+    _fill_index(conn)
     conn.execute("CREATE INDEX IF NOT EXISTS documents_mailbox ON documents(mailbox)")
     return conn
 

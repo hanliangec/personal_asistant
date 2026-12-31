@@ -59,7 +59,7 @@ assistant eval             # was the right document found, and at what rank?
 assistant eval --answers   # also print each answer, to check by eye
 ```
 
-Then adjust `CHUNK_CHARS`, `CHUNK_OVERLAP` or `TOP_K` in `assistant/config.py` and
+Then adjust `CHUNK_CHARS`, `CHUNK_OVERLAP`, `TOP_K` or `EXCERPT_CHARS` in `assistant/config.py` and
 compare. After changing the chunk settings or embedding model, run `ingest` again.
 
 ## Good to know

@@ -146,10 +146,12 @@ def _store(conn, path, key, text, chunks, vectors, mailbox=None, title=None, att
         " attachment) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         (str(path), *key, text, mailbox, title, attachment),
     ).lastrowid
+    name = attachment if mailbox else Path(path).name
     conn.executemany(
-        "INSERT INTO chunks(document_id, page, sheet, text, embedding) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO chunks(document_id, page, sheet, text, embedding, name)"
+        " VALUES (?, ?, ?, ?, ?, ?)",
         [
-            (document_id, *chunk, vector.tobytes())
+            (document_id, *chunk, vector.tobytes(), name)
             for chunk, vector in zip(chunks, vectors, strict=True)
         ],
     )

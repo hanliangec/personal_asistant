@@ -22,7 +22,10 @@ EMBED_MODEL = _get("EMBED_MODEL", "qwen3-embedding:0.6b")
 CHUNK_CHARS = _get("CHUNK_CHARS", 2000)
 CHUNK_OVERLAP = _get("CHUNK_OVERLAP", 300)
 
-TOP_K = _get("TOP_K", 8)
+# Most excerpts to give the chat model, and their total length. Together with
+# HISTORY_CHARS this must leave room for the answer in NUM_CTX.
+TOP_K = _get("TOP_K", 30)
+EXCERPT_CHARS = _get("EXCERPT_CHARS", 24000)
 # Passed to Ollama explicitly: a prompt over its default context is cut silently.
 NUM_CTX = _get("NUM_CTX", 16384)
 HISTORY_CHARS = _get("HISTORY_CHARS", 12000)
