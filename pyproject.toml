@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "personal-assistant"
+version = "0.1.0"
+description = "Local chatbot over your own documents, using SQLite and Ollama"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy",
+    "ollama",
+    "openpyxl",
+    "pillow",
+    "pypdf",
+    "pypdfium2",
+    "python-docx",
+    "streamlit",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+assistant = "assistant.cli:main"
+
+[tool.setuptools]
+packages = ["assistant"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
